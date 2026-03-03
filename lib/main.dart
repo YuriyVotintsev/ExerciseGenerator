@@ -15,7 +15,6 @@ class MyApp extends StatelessWidget {
       title: 'Генератор заданий',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        appBarTheme: const AppBarTheme(),
         inputDecorationTheme: const InputDecorationTheme(
           filled: true,
           isDense: true,

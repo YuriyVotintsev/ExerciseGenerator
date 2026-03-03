@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
@@ -26,6 +27,17 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
       body: FutureBuilder<Uint8List>(
         future: _pdfFuture,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'Ошибка генерации PDF:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -38,9 +50,13 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
               final maxWidth =
                   (constraints.maxHeight - pageMargin) * a4Ratio;
               final tooSmall = maxWidth < 100;
+              final effectiveMaxWidth =
+                  tooSmall ? _lastGoodMaxWidth : maxWidth;
 
-              if (!tooSmall) {
-                _lastGoodMaxWidth = maxWidth;
+              if (!tooSmall && maxWidth != _lastGoodMaxWidth) {
+                SchedulerBinding.instance.addPostFrameCallback((_) {
+                  _lastGoodMaxWidth = maxWidth;
+                });
               }
 
               return Visibility(
@@ -54,7 +70,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                   canChangeOrientation: false,
                   pdfFileName: 'Сложение.pdf',
                   initialPageFormat: PdfPageFormat.a4,
-                  maxPageWidth: _lastGoodMaxWidth,
+                  maxPageWidth: effectiveMaxWidth,
                   shouldRepaint: false,
                 ),
               );

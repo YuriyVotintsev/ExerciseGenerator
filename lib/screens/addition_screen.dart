@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../dialogs/date_dialog.dart';
+import '../dialogs/settings_dialog.dart';
 import '../generators/addition_generator.dart';
 import '../models/exercise.dart';
 import '../services/pdf_generator.dart';
@@ -22,9 +24,9 @@ class _AdditionScreenState extends State<AdditionScreen> {
   final _secondMin = TextEditingController(text: '1');
   final _secondMax = TextEditingController(text: '9');
   final _countController = TextEditingController(text: '20');
-  final _fontSizeController = TextEditingController(text: '16');
   Set<ExerciseType> _selectedTypes = Set.from(ExerciseType.values);
   List<String> _students = [];
+  double _fontSize = 16;
 
   @override
   void initState() {
@@ -34,21 +36,15 @@ class _AdditionScreenState extends State<AdditionScreen> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    final fontSize = prefs.getDouble('fontSize');
-    if (fontSize != null) {
-      _fontSizeController.text = fontSize.toString();
-    }
     setState(() {
+      _fontSize = prefs.getDouble('fontSize') ?? 16;
       _students = prefs.getStringList('students') ?? [];
     });
   }
 
   Future<void> _saveSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    final fontSize = double.tryParse(_fontSizeController.text);
-    if (fontSize != null) {
-      await prefs.setDouble('fontSize', fontSize);
-    }
+    await prefs.setDouble('fontSize', _fontSize);
     await prefs.setStringList('students', _students);
   }
 
@@ -59,7 +55,6 @@ class _AdditionScreenState extends State<AdditionScreen> {
     _secondMin.dispose();
     _secondMax.dispose();
     _countController.dispose();
-    _fontSizeController.dispose();
     super.dispose();
   }
 
@@ -82,144 +77,18 @@ class _AdditionScreenState extends State<AdditionScreen> {
     return null;
   }
 
-  void _showSettings() {
-    final nameController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Настройки'),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Text('Размер шрифта (pt): '),
-                      SizedBox(
-                        width: 80,
-                        child: TextField(
-                          controller: _fontSizeController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Список учеников:',
-                    style: Theme.of(dialogContext).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: nameController,
-                          decoration: const InputDecoration(
-                            hintText: 'Имя ученика',
-                            isDense: true,
-                          ),
-                          onSubmitted: (value) {
-                            final name = value.trim();
-                            if (name.isNotEmpty) {
-                              setDialogState(() => _students.add(name));
-                              nameController.clear();
-                            }
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () {
-                          final name = nameController.text.trim();
-                          if (name.isNotEmpty) {
-                            setDialogState(() => _students.add(name));
-                            nameController.clear();
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < _students.length; i++)
-                    Row(
-                      children: [
-                        Expanded(child: Text(_students[i])),
-                        IconButton(
-                          icon: const Icon(Icons.remove, size: 20),
-                          onPressed: () {
-                            setDialogState(() => _students.removeAt(i));
-                          },
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                _saveSettings();
-                setState(() {});
-                Navigator.of(dialogContext).pop();
-              },
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      ),
+  Future<void> _showSettings() async {
+    final result = await showSettingsDialog(
+      context,
+      students: _students,
+      fontSize: _fontSize,
     );
-  }
-
-  String _formatDate(DateTime date) {
-    final d = date.day.toString().padLeft(2, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    return '$d.$m.${date.year}';
-  }
-
-  Future<String?> _pickDate() async {
-    final now = DateTime.now();
-    final tomorrow = now.add(const Duration(days: 1));
-
-    return showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Дата'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, _formatDate(now)),
-            child: Text('Сегодня (${_formatDate(now)})'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, _formatDate(tomorrow)),
-            child: Text('Завтра (${_formatDate(tomorrow)})'),
-          ),
-          SimpleDialogOption(
-            onPressed: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: now,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2030),
-              );
-              if (picked != null && context.mounted) {
-                Navigator.pop(context, _formatDate(picked));
-              }
-            },
-            child: const Text('Другая дата...'),
-          ),
-        ],
-      ),
-    );
+    if (result == null) return;
+    setState(() {
+      _students = result.students;
+      _fontSize = result.fontSize;
+    });
+    _saveSettings();
   }
 
   Future<void> _generate() async {
@@ -231,7 +100,7 @@ class _AdditionScreenState extends State<AdditionScreen> {
       return;
     }
 
-    final date = await _pickDate();
+    final date = await pickExerciseDate(context);
     if (date == null || !mounted) return;
 
     final generator = AdditionGenerator();
@@ -254,7 +123,6 @@ class _AdditionScreenState extends State<AdditionScreen> {
       );
     }
 
-    final fontSize = double.tryParse(_fontSizeController.text) ?? 16;
     final pdfGen = PdfGenerator();
 
     if (!mounted) return;
@@ -263,7 +131,7 @@ class _AdditionScreenState extends State<AdditionScreen> {
         builder: (_) => PdfPreviewScreen(
           buildPdf: () => pdfGen.generate(
             studentExercises,
-            fontSize: fontSize,
+            fontSize: _fontSize,
             date: date,
           ),
         ),

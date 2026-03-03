@@ -3,15 +3,15 @@ enum ExerciseType { hideFirst, hideSecond, hideSum }
 class Exercise {
   final int first;
   final int second;
-  final int sum;
   final ExerciseType type;
 
   Exercise({
     required this.first,
     required this.second,
-    required this.sum,
     required this.type,
   });
+
+  int get sum => first + second;
 
   String toDisplayString(int index) {
     final a = type == ExerciseType.hideFirst ? '___' : '$first';

@@ -18,7 +18,7 @@ class AdditionGenerator {
       final a = firstMin + _random.nextInt(firstMax - firstMin + 1);
       final b = secondMin + _random.nextInt(secondMax - secondMin + 1);
       final type = typeList[_random.nextInt(typeList.length)];
-      return Exercise(first: a, second: b, sum: a + b, type: type);
+      return Exercise(first: a, second: b, type: type);
     });
   }
 }
