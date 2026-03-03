@@ -36,7 +36,7 @@ class ExerciseTypeCheckboxes extends StatelessWidget {
             onChanged(updated);
           },
           controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
+          dense: true,
         );
       }).toList(),
     );

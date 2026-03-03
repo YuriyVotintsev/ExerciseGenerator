@@ -22,7 +22,6 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Предпросмотр'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
       body: FutureBuilder<Uint8List>(
         future: _pdfFuture,

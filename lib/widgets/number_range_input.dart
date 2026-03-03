@@ -16,8 +16,12 @@ class NumberRangeInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        SizedBox(width: 180, child: Text(label)),
+        SizedBox(
+          width: 160,
+          child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+        ),
         SizedBox(
           width: 80,
           child: TextField(

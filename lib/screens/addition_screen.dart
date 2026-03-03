@@ -91,7 +91,7 @@ class _AdditionScreenState extends State<AdditionScreen> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('Настройки'),
           content: SizedBox(
-            width: 400,
+            width: 320,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -113,9 +113,9 @@ class _AdditionScreenState extends State<AdditionScreen> {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'Список учеников:',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                    style: Theme.of(dialogContext).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -273,10 +273,11 @@ class _AdditionScreenState extends State<AdditionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Сложение — настройки'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
@@ -285,46 +286,60 @@ class _AdditionScreenState extends State<AdditionScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            NumberRangeInput(
-              label: 'Первое слагаемое:',
-              minController: _firstMin,
-              maxController: _firstMax,
-            ),
-            const SizedBox(height: 16),
-            NumberRangeInput(
-              label: 'Второе слагаемое:',
-              minController: _secondMin,
-              maxController: _secondMax,
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Типы заданий:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            ),
-            ExerciseTypeCheckboxes(
-              selected: _selectedTypes,
-              onChanged: (types) => setState(() => _selectedTypes = types),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text('Количество заданий: '),
-                SizedBox(
-                  width: 80,
-                  child: TextField(
-                    controller: _countController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  ),
+            Card(
+              color: colorScheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NumberRangeInput(
+                      label: 'Первое слагаемое:',
+                      minController: _firstMin,
+                      maxController: _firstMax,
+                    ),
+                    const SizedBox(height: 8),
+                    NumberRangeInput(
+                      label: 'Второе слагаемое:',
+                      minController: _secondMin,
+                      maxController: _secondMax,
+                    ),
+                    const Divider(),
+                    Text('Типы заданий', style: textTheme.titleSmall),
+                    ExerciseTypeCheckboxes(
+                      selected: _selectedTypes,
+                      onChanged: (types) =>
+                          setState(() => _selectedTypes = types),
+                    ),
+                    const Divider(),
+                    Row(
+                      children: [
+                        Text('Количество заданий:',
+                            style: textTheme.bodyLarge),
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 80,
+                          child: TextField(
+                            controller: _countController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 32),
-            Center(
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
               child: FilledButton.icon(
                 onPressed: _generate,
                 icon: const Icon(Icons.print),
