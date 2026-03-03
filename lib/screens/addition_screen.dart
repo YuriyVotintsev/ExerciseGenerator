@@ -24,6 +24,7 @@ class _AdditionScreenState extends State<AdditionScreen> {
   final _countController = TextEditingController(text: '20');
   final _fontSizeController = TextEditingController(text: '16');
   Set<ExerciseType> _selectedTypes = Set.from(ExerciseType.values);
+  List<String> _students = [];
 
   @override
   void initState() {
@@ -37,6 +38,9 @@ class _AdditionScreenState extends State<AdditionScreen> {
     if (fontSize != null) {
       _fontSizeController.text = fontSize.toString();
     }
+    setState(() {
+      _students = prefs.getStringList('students') ?? [];
+    });
   }
 
   Future<void> _saveSettings() async {
@@ -45,6 +49,7 @@ class _AdditionScreenState extends State<AdditionScreen> {
     if (fontSize != null) {
       await prefs.setDouble('fontSize', fontSize);
     }
+    await prefs.setStringList('students', _students);
   }
 
   @override
@@ -78,33 +83,139 @@ class _AdditionScreenState extends State<AdditionScreen> {
   }
 
   void _showSettings() {
+    final nameController = TextEditingController();
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Настройки'),
-        content: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Размер шрифта (pt): '),
-            SizedBox(
-              width: 80,
-              child: TextField(
-                controller: _fontSizeController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Настройки'),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Text('Размер шрифта (pt): '),
+                      SizedBox(
+                        width: 80,
+                        child: TextField(
+                          controller: _fontSizeController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Список учеников:',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: nameController,
+                          decoration: const InputDecoration(
+                            hintText: 'Имя ученика',
+                            isDense: true,
+                          ),
+                          onSubmitted: (value) {
+                            final name = value.trim();
+                            if (name.isNotEmpty) {
+                              setDialogState(() => _students.add(name));
+                              nameController.clear();
+                            }
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add),
+                        onPressed: () {
+                          final name = nameController.text.trim();
+                          if (name.isNotEmpty) {
+                            setDialogState(() => _students.add(name));
+                            nameController.clear();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < _students.length; i++)
+                    Row(
+                      children: [
+                        Expanded(child: Text(_students[i])),
+                        IconButton(
+                          icon: const Icon(Icons.remove, size: 20),
+                          onPressed: () {
+                            setDialogState(() => _students.removeAt(i));
+                          },
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _saveSettings();
+                setState(() {});
+                Navigator.of(dialogContext).pop();
+              },
+              child: const Text('OK'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              _saveSettings();
-              Navigator.of(context).pop();
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    return '$d.$m.${date.year}';
+  }
+
+  Future<String?> _pickDate() async {
+    final now = DateTime.now();
+    final tomorrow = now.add(const Duration(days: 1));
+
+    return showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Дата'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, _formatDate(now)),
+            child: Text('Сегодня (${_formatDate(now)})'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, _formatDate(tomorrow)),
+            child: Text('Завтра (${_formatDate(tomorrow)})'),
+          ),
+          SimpleDialogOption(
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: now,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2030),
+              );
+              if (picked != null && context.mounted) {
+                Navigator.pop(context, _formatDate(picked));
+              }
             },
-            child: const Text('OK'),
+            child: const Text('Другая дата...'),
           ),
         ],
       ),
@@ -120,14 +231,28 @@ class _AdditionScreenState extends State<AdditionScreen> {
       return;
     }
 
-    final exercises = AdditionGenerator().generate(
-      firstMin: int.parse(_firstMin.text),
-      firstMax: int.parse(_firstMax.text),
-      secondMin: int.parse(_secondMin.text),
-      secondMax: int.parse(_secondMax.text),
-      types: _selectedTypes,
-      count: int.parse(_countController.text),
-    );
+    final date = await _pickDate();
+    if (date == null || !mounted) return;
+
+    final generator = AdditionGenerator();
+    final firstMin = int.parse(_firstMin.text);
+    final firstMax = int.parse(_firstMax.text);
+    final secondMin = int.parse(_secondMin.text);
+    final secondMax = int.parse(_secondMax.text);
+    final count = int.parse(_countController.text);
+
+    final studentExercises = <String, List<Exercise>>{};
+    final names = _students.isEmpty ? [''] : _students;
+    for (final name in names) {
+      studentExercises[name] = generator.generate(
+        firstMin: firstMin,
+        firstMax: firstMax,
+        secondMin: secondMin,
+        secondMax: secondMax,
+        types: _selectedTypes,
+        count: count,
+      );
+    }
 
     final fontSize = double.tryParse(_fontSizeController.text) ?? 16;
     final pdfGen = PdfGenerator();
@@ -136,7 +261,11 @@ class _AdditionScreenState extends State<AdditionScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PdfPreviewScreen(
-          buildPdf: () => pdfGen.generate(exercises, fontSize: fontSize),
+          buildPdf: () => pdfGen.generate(
+            studentExercises,
+            fontSize: fontSize,
+            date: date,
+          ),
         ),
       ),
     );
