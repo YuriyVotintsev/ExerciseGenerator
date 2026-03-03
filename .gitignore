@@ -5,6 +5,7 @@ build/
 .flutter-plugins
 .flutter-plugins-dependencies
 *.iml
+pubspec.lock
 
 # IDE
 .idea/
@@ -14,3 +15,6 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Claude
+.claude/
