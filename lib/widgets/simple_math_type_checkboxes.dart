@@ -1,33 +1,33 @@
 import 'package:flutter/material.dart';
 
-import '../models/exercise.dart';
+import '../models/simple_math.dart';
 
-class ExerciseTypeCheckboxes extends StatelessWidget {
-  final Set<ExerciseType> selected;
-  final ValueChanged<Set<ExerciseType>> onChanged;
+class SimpleMathTypeCheckboxes extends StatelessWidget {
+  final Set<SimpleMathType> selected;
+  final ValueChanged<Set<SimpleMathType>> onChanged;
 
-  const ExerciseTypeCheckboxes({
+  const SimpleMathTypeCheckboxes({
     super.key,
     required this.selected,
     required this.onChanged,
   });
 
   static const _labels = {
-    ExerciseType.hideFirst: 'Скрыть первое слагаемое (___ + b = c)',
-    ExerciseType.hideSecond: 'Скрыть второе слагаемое (a + ___ = c)',
-    ExerciseType.hideSum: 'Скрыть сумму (a + b = ___)',
+    SimpleMathType.hideFirst: 'Скрыть первое слагаемое (___ + b = c)',
+    SimpleMathType.hideSecond: 'Скрыть второе слагаемое (a + ___ = c)',
+    SimpleMathType.hideSum: 'Скрыть сумму (a + b = ___)',
   };
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: ExerciseType.values.map((type) {
+      children: SimpleMathType.values.map((type) {
         return CheckboxListTile(
           title: Text(_labels[type]!),
           value: selected.contains(type),
           onChanged: (checked) {
-            final updated = Set<ExerciseType>.from(selected);
+            final updated = Set<SimpleMathType>.from(selected);
             if (checked == true) {
               updated.add(type);
             } else {

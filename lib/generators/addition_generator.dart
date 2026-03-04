@@ -1,16 +1,16 @@
 import 'dart:math';
 
-import '../models/exercise.dart';
+import '../models/simple_math.dart';
 
 class AdditionGenerator {
   final Random _random = Random();
 
-  List<Exercise> generate({
+  List<SimpleMath> generate({
     required int firstMin,
     required int firstMax,
     required int secondMin,
     required int secondMax,
-    required Set<ExerciseType> types,
+    required Set<SimpleMathType> types,
     required int count,
   }) {
     final typeList = types.toList();
@@ -18,7 +18,7 @@ class AdditionGenerator {
       final a = firstMin + _random.nextInt(firstMax - firstMin + 1);
       final b = secondMin + _random.nextInt(secondMax - secondMin + 1);
       final type = typeList[_random.nextInt(typeList.length)];
-      return Exercise(first: a, second: b, type: type);
+      return SimpleMath(first: a, second: b, type: type);
     });
   }
 }

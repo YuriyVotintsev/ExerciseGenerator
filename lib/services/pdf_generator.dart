@@ -5,7 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../models/exercise.dart';
+import '../models/pdf_section.dart';
 import 'ttf_centerline.dart';
 
 class _DashedText extends pw.Widget {
@@ -65,8 +65,7 @@ class PdfGenerator {
   }
 
   Future<Uint8List> generate(
-    Map<String, List<Exercise>> studentExercises, {
-    String title = 'Сложение',
+    Map<String, List<PdfSection>> studentSections, {
     double fontSize = 16,
     String date = '',
   }) async {
@@ -82,10 +81,9 @@ class PdfGenerator {
     final nameStyle = pw.TextStyle(font: bold, fontSize: 18);
     final dateStyle = pw.TextStyle(font: regular, fontSize: 14);
 
-    for (final entry in studentExercises.entries) {
+    for (final entry in studentSections.entries) {
       final name = entry.key;
-      final exercises = entry.value;
-      final halfCount = (exercises.length + 1) ~/ 2;
+      final sections = entry.value;
 
       doc.addPage(
         pw.MultiPage(
@@ -102,11 +100,7 @@ class PdfGenerator {
                         ? pw.Text(name, style: nameStyle)
                         : pw.SizedBox(),
                   ),
-                  pw.Expanded(
-                    child: pw.Center(
-                      child: pw.Text(title, style: headerStyle),
-                    ),
-                  ),
+                  pw.Expanded(child: pw.SizedBox()),
                   pw.SizedBox(
                     width: 120,
                     child: date.isNotEmpty
@@ -122,48 +116,72 @@ class PdfGenerator {
             ],
           ),
           build: (context) {
-            final rows = <pw.TableRow>[];
-            for (var i = 0; i < halfCount; i++) {
-              final rightIndex = i + halfCount;
-              rows.add(
-                pw.TableRow(children: [
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 6),
-                    child: pw.Text(
-                      exercises[i].toDisplayString(i + 1),
-                      style: baseStyle,
-                    ),
-                  ),
-                  if (rightIndex < exercises.length)
-                    pw.Padding(
-                      padding: const pw.EdgeInsets.symmetric(vertical: 6),
-                      child: pw.Text(
-                        exercises[rightIndex]
-                            .toDisplayString(rightIndex + 1),
-                        style: baseStyle,
-                      ),
-                    )
-                  else
-                    pw.SizedBox(),
-                ]),
+            final widgets = <pw.Widget>[];
+
+            for (final section in sections) {
+              widgets.add(
+                pw.Text(section.title, style: headerStyle),
               );
+              widgets.add(pw.SizedBox(height: 12));
+
+              switch (section) {
+                case SimpleMathSection():
+                  final exercises = section.exercises;
+                  final halfCount = (exercises.length + 1) ~/ 2;
+                  final rows = <pw.TableRow>[];
+                  for (var i = 0; i < halfCount; i++) {
+                    final rightIndex = i + halfCount;
+                    rows.add(
+                      pw.TableRow(children: [
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 6),
+                          child: pw.Text(
+                            exercises[i].toDisplayString(i + 1),
+                            style: baseStyle,
+                          ),
+                        ),
+                        if (rightIndex < exercises.length)
+                          pw.Padding(
+                            padding:
+                                const pw.EdgeInsets.symmetric(vertical: 6),
+                            child: pw.Text(
+                              exercises[rightIndex]
+                                  .toDisplayString(rightIndex + 1),
+                              style: baseStyle,
+                            ),
+                          )
+                        else
+                          pw.SizedBox(),
+                      ]),
+                    );
+                  }
+                  widgets.add(
+                    pw.Table(
+                      columnWidths: {
+                        0: const pw.FlexColumnWidth(),
+                        1: const pw.FlexColumnWidth(),
+                      },
+                      children: rows,
+                    ),
+                  );
+
+                case ReadingSection():
+                  widgets.add(pw.Text(section.text, style: baseStyle));
+              }
+
+              widgets.add(pw.SizedBox(height: 24));
             }
-            return [
-              pw.Table(
-                columnWidths: {
-                  0: const pw.FlexColumnWidth(),
-                  1: const pw.FlexColumnWidth(),
-                },
-                children: rows,
-              ),
-              pw.SizedBox(height: 24),
+
+            widgets.add(
               _DashedText(
                 text: name.isNotEmpty
                     ? 'Меня зовут $name'
                     : 'Меня зовут __________',
                 extractor: propisi,
               ),
-            ];
+            );
+
+            return widgets;
           },
         ),
       );
