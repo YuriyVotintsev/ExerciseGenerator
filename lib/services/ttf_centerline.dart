@@ -504,6 +504,15 @@ class TtfCenterlineExtractor {
     return _vectorize(r.grid, r.originX, r.originY, r.scale);
   }
 
+  double textWidth(String text, double fontSize) {
+    final pdfScale = fontSize / _unitsPerEm;
+    var w = 0.0;
+    for (final ch in text.codeUnits) {
+      w += _advanceWidth(ch) * pdfScale;
+    }
+    return w;
+  }
+
   List<List<Pt>> textCenterlines(
     String text, double fontSize, double x0, double y0,
   ) {

@@ -24,6 +24,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _additionEnabled = true;
   bool _readingEnabled = false;
+  bool _propisiEnabled = false;
+
+  final _propisiTextController = TextEditingController();
+  final _propisiFontSizeController = TextEditingController(text: '32');
 
   final _firstMin = TextEditingController(text: '1');
   final _firstMax = TextEditingController(text: '9');
@@ -55,6 +59,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _fontSize = prefs.getDouble('fontSize') ?? 16;
       _students = prefs.getStringList('students') ?? [];
       _apiKey = prefs.getString('apiKey') ?? '';
+      _propisiTextController.text = prefs.getString('propisiText') ?? '';
+      _propisiFontSizeController.text = prefs.getString('propisiFontSize') ?? '32';
     });
     await _topicCache.load();
     if (mounted) setState(() {});
@@ -65,6 +71,8 @@ class _HomeScreenState extends State<HomeScreen> {
     await prefs.setDouble('fontSize', _fontSize);
     await prefs.setStringList('students', _students);
     await prefs.setString('apiKey', _apiKey);
+    await prefs.setString('propisiText', _propisiTextController.text);
+    await prefs.setString('propisiFontSize', _propisiFontSizeController.text);
   }
 
   @override
@@ -75,6 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _secondMax.dispose();
     _countController.dispose();
     _sentenceCountController.dispose();
+    _propisiTextController.dispose();
+    _propisiFontSizeController.dispose();
     super.dispose();
   }
 
@@ -94,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String? _validate() {
-    if (!_additionEnabled && !_readingEnabled) {
+    if (!_additionEnabled && !_readingEnabled && !_propisiEnabled) {
       return 'Выберите хотя бы один генератор';
     }
     if (_additionEnabled) {
@@ -123,6 +133,18 @@ class _HomeScreenState extends State<HomeScreen> {
       final sentenceCount = int.tryParse(_sentenceCountController.text);
       if (sentenceCount == null || sentenceCount < 1 || sentenceCount > 20) {
         return 'Количество предложений должно быть от 1 до 20';
+      }
+    }
+    if (_propisiEnabled) {
+      final hasLines = _propisiTextController.text
+          .split('\n')
+          .any((l) => l.trim().isNotEmpty);
+      if (!hasLines) {
+        return 'Введите хотя бы одну строку для прописей';
+      }
+      final fs = double.tryParse(_propisiFontSizeController.text);
+      if (fs == null || fs < 8 || fs > 100) {
+        return 'Размер шрифта прописей должен быть от 8 до 100';
       }
     }
     return null;
@@ -196,10 +218,30 @@ class _HomeScreenState extends State<HomeScreen> {
           ));
         }
 
+        if (_propisiEnabled) {
+          final entries = _propisiTextController.text
+              .split('\n')
+              .where((l) => l.trim().isNotEmpty)
+              .map((l) {
+            final trimmed = l.trim();
+            final dashed = trimmed.endsWith('...');
+            final text = dashed
+                ? trimmed.substring(0, trimmed.length - 3).trim()
+                : trimmed;
+            return PropisiEntry(text: text, dashed: dashed);
+          }).toList();
+          sections.add(PropisiSection(
+            title: 'Прописи',
+            entries: entries,
+            fontSize: double.parse(_propisiFontSizeController.text),
+          ));
+        }
+
         studentSections[name] = sections;
       }
 
       if (!mounted) return;
+      _saveSettings();
 
       final pdfGen = PdfGenerator();
       Navigator.of(context).push(
@@ -392,6 +434,54 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
                       if (_readingEnabled) _buildReadingContent(textTheme),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  color: colorScheme.surfaceContainerLow,
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        title: Text('Прописи', style: textTheme.titleMedium),
+                        value: _propisiEnabled,
+                        onChanged: (v) =>
+                            setState(() => _propisiEnabled = v ?? false),
+                      ),
+                      if (_propisiEnabled)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextField(
+                                controller: _propisiTextController,
+                                maxLines: 5,
+                                decoration: const InputDecoration(
+                                  hintText: 'По одному слову/букве на строку\nДобавьте ... для пунктирного режима',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Text('Размер шрифта:', style: textTheme.bodyLarge),
+                                  const SizedBox(width: 16),
+                                  SizedBox(
+                                    width: 80,
+                                    child: TextField(
+                                      controller: _propisiFontSizeController,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
