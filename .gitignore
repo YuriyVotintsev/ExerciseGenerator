@@ -1,11 +1,14 @@
-# Dart/Flutter
-.dart_tool/
-.packages
-build/
-.flutter-plugins
-.flutter-plugins-dependencies
-*.iml
-pubspec.lock
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Server data
+data/
+
+# Downloaded fonts (Propisi.ttf is tracked)
+fonts/Roboto-*.ttf
 
 # IDE
 .idea/
@@ -18,3 +21,6 @@ Thumbs.db
 
 # Claude
 .claude/
+
+# Tauri build
+src-tauri/target/
