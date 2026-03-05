@@ -40,6 +40,8 @@ app.put('/api/settings', async (c) => {
   if ('apiKey' in body) updated.apiKey = body.apiKey;
   if ('propisiText' in body) updated.propisiText = body.propisiText;
   if ('propisiScale' in body) updated.propisiScale = body.propisiScale;
+  if ('propisiSlantAngle' in body) updated.propisiSlantAngle = body.propisiSlantAngle;
+  if ('propisiShear' in body) updated.propisiShear = body.propisiShear;
   saveSettings(updated);
   return c.json({ ok: true });
 });
@@ -138,6 +140,8 @@ app.post('/api/generate', async (c) => {
           title: 'Прописи',
           entries,
           scale: body.propisi.scale ?? 100,
+          slantAngle: body.propisi.slantAngle ?? 65,
+          shear: body.propisi.shear ?? 0,
         };
       }
 

@@ -24,6 +24,8 @@
 
   let propisiText = $state('');
   let propisiScale = $state('100');
+  let propisiSlantAngle = $state('65');
+  let propisiShear = $state('0');
 
   let students = $state<string[]>([]);
   let fontSize = $state(16);
@@ -45,6 +47,8 @@
       apiKey = s.apiKey;
       propisiText = s.propisiText || '';
       propisiScale = s.propisiScale || '100';
+      propisiSlantAngle = s.propisiSlantAngle || '65';
+      propisiShear = s.propisiShear || '0';
       hasTopics = t.topics.length > 0;
     } catch {}
   });
@@ -105,6 +109,10 @@
         return 'Введите текст для прописей';
       const sc = parseFloat(propisiScale);
       if (isNaN(sc) || sc < 25 || sc > 500) return 'Масштаб: 25-500%';
+      const ang = parseFloat(propisiSlantAngle);
+      if (isNaN(ang) || ang < 30 || ang > 89) return 'Угол линий: 30-89°';
+      const sh = parseFloat(propisiShear);
+      if (isNaN(sh) || sh < -30 || sh > 30) return 'Наклон шрифта: -30…30°';
     }
     return null;
   }
@@ -120,7 +128,7 @@
     isGenerating = true;
     error = '';
     try {
-      await api.saveSettings({ propisiText, propisiScale });
+      await api.saveSettings({ propisiText, propisiScale, propisiSlantAngle, propisiShear });
 
       const body: Record<string, any> = { date };
 
@@ -148,6 +156,8 @@
         body.propisi = {
           text: propisiText,
           scale: parseFloat(propisiScale),
+          slantAngle: parseFloat(propisiSlantAngle),
+          shear: parseFloat(propisiShear),
         };
       }
 
@@ -256,6 +266,14 @@
         <div class="range-row">
           <span>Масштаб, %:</span>
           <input type="number" bind:value={propisiScale} />
+        </div>
+        <div class="range-row">
+          <span>Угол линий, °:</span>
+          <input type="number" bind:value={propisiSlantAngle} />
+        </div>
+        <div class="range-row">
+          <span>Наклон шрифта, °:</span>
+          <input type="number" bind:value={propisiShear} />
         </div>
       </div>
     {/if}

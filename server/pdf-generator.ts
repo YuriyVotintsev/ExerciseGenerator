@@ -29,6 +29,8 @@ export interface StudentSections {
     title: string;
     entries: PropisiEntry[];
     scale: number;
+    slantAngle: number;
+    shear: number;
   };
 }
 
@@ -67,7 +69,7 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
 
   function drawPropisiGrid(
     startY: number, numRows: number,
-    stan: number, gap: number, slantSpacing: number,
+    stan: number, gap: number, slantSpacing: number, slantDeg: number,
   ) {
     const row = stan + gap;
     const gridBottom = startY + (numRows - 1) * row + stan;
@@ -85,7 +87,7 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
 
     doc.save();
     doc.rect(margin, slantTop, contentWidth, slantBottom - slantTop).clip();
-    const tanA = Math.tan((PROPISI_SLANT_DEG * Math.PI) / 180);
+    const tanA = Math.tan((slantDeg * Math.PI) / 180);
     const h = slantBottom - slantTop;
     const dx = h / tanA;
     doc.lineWidth(0.3).strokeColor('#BBBBBB');
@@ -165,7 +167,21 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
       const gap = PROPISI_GAP * scale;
       const row = stan + gap;
       const slantSpacing = PROPISI_SLANT_SPACING * scale;
+      const slantDeg = sections.propisi.slantAngle;
       const fs = stan * 1000 / PROPISI_XHEIGHT;
+      const shearX = -Math.tan(sections.propisi.shear * Math.PI / 180);
+
+      function drawText(text: string, tx: number, ty: number) {
+        if (shearX !== 0) {
+          doc.save();
+          doc.translate(tx, ty);
+          doc.transform(1, 0, shearX, 1, 0, 0);
+          doc.text(text, 0, 0, { lineBreak: false });
+          doc.restore();
+        } else {
+          doc.text(text, tx, ty, { lineBreak: false });
+        }
+      }
 
       const allEntries = sections.propisi.entries;
       let idx = 0;
@@ -180,7 +196,7 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
         const maxRows = Math.max(1, Math.floor((availableSpace + gap) / row));
         const rowsOnPage = Math.min(allEntries.length - idx, maxRows);
 
-        drawPropisiGrid(doc.y, rowsOnPage, stan, gap, slantSpacing);
+        drawPropisiGrid(doc.y, rowsOnPage, stan, gap, slantSpacing, slantDeg);
 
         for (let r = 0; r < rowsOnPage; r++) {
           const entry = allEntries[idx + r];
@@ -202,14 +218,14 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
                 const gray = Math.round(180 + 55 * t);
                 const hex = gray.toString(16).padStart(2, '0');
                 doc.fillColor(`#${hex}${hex}${hex}`);
-                doc.text(entry.text, x, y + stan, { lineBreak: false });
+                drawText(entry.text, x, y + stan);
                 x += wordWidth + spaceWidth;
               }
               doc.fillColor('#000000');
             }
           } else {
             doc.font('Propisi').fontSize(fs).fillColor('#000000');
-            doc.text(entry.text, margin, y + stan, { lineBreak: false });
+            drawText(entry.text, margin, y + stan);
           }
 
           doc.x = margin;
