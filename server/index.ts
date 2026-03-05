@@ -39,7 +39,7 @@ app.put('/api/settings', async (c) => {
   if ('fontSize' in body) updated.fontSize = body.fontSize;
   if ('apiKey' in body) updated.apiKey = body.apiKey;
   if ('propisiText' in body) updated.propisiText = body.propisiText;
-  if ('propisiFontSize' in body) updated.propisiFontSize = body.propisiFontSize;
+  if ('propisiScale' in body) updated.propisiScale = body.propisiScale;
   saveSettings(updated);
   return c.json({ ok: true });
 });
@@ -86,72 +86,66 @@ app.post('/api/generate', async (c) => {
 
   try {
     const students = settings.students.length > 0 ? settings.students : [''];
-    const sections: {
-      math?: { title: string; exercises: ReturnType<typeof generateMath> };
-      reading?: { title: string; text: string };
-      propisi?: { title: string; entries: PropisiEntry[]; fontSize: number };
-    } = {};
+    const studentSections: Record<string, any> = {};
 
-    if (body.math) {
-      const exercises = generateMath({
-        firstMin: body.math.firstMin,
-        firstMax: body.math.firstMax,
-        secondMin: body.math.secondMin,
-        secondMax: body.math.secondMax,
-        types: body.math.types as SimpleMathType[],
-        operations: body.math.operations as MathOperation[],
-        allowNegative: body.math.allowNegative ?? false,
-        count: body.math.count,
-      });
+    for (const name of students) {
+      const sections: any = {};
 
-      const ops = body.math.operations as MathOperation[];
-      const title =
-        ops.length === 2
-          ? 'Сложение и вычитание'
-          : ops.includes('addition')
-            ? 'Сложение'
-            : 'Вычитание';
-      sections.math = { title, exercises };
+      if (body.math) {
+        const exercises = generateMath({
+          firstMin: body.math.firstMin,
+          firstMax: body.math.firstMax,
+          secondMin: body.math.secondMin,
+          secondMax: body.math.secondMax,
+          types: body.math.types as SimpleMathType[],
+          operations: body.math.operations as MathOperation[],
+          allowNegative: body.math.allowNegative ?? false,
+          count: body.math.count,
+        });
+
+        const ops = body.math.operations as MathOperation[];
+        const title =
+          ops.length === 2
+            ? 'Сложение и вычитание'
+            : ops.includes('addition')
+              ? 'Сложение'
+              : 'Вычитание';
+        sections.math = { title, exercises };
+      }
+
+      if (body.reading) {
+        if (!settings.apiKey) return c.json({ error: 'No API key configured' }, 400);
+        const topic = getRandomTopic();
+        const text = await generateReadingText({
+          apiKey: settings.apiKey,
+          sentenceCount: body.reading.sentenceCount,
+          topic,
+        });
+        sections.reading = { title: 'Чтение', text };
+      }
+
+      if (body.propisi) {
+        const lines: string[] = body.propisi.text
+          .split('\n')
+          .filter((l: string) => l.trim().length > 0);
+        const entries: PropisiEntry[] = lines.map((l: string) => {
+          const trimmed = l.trim();
+          const isGray = trimmed.endsWith('...');
+          const text = isGray ? trimmed.slice(0, -3).trim() : trimmed;
+          return { text, gray: isGray };
+        });
+        sections.propisi = {
+          title: 'Прописи',
+          entries,
+          scale: body.propisi.scale ?? 100,
+        };
+      }
+
+      studentSections[name] = sections;
     }
-
-    if (body.reading) {
-      if (!settings.apiKey) return c.json({ error: 'No API key configured' }, 400);
-      const topic = getRandomTopic();
-      const text = await generateReadingText({
-        apiKey: settings.apiKey,
-        sentenceCount: body.reading.sentenceCount,
-        topic,
-      });
-      sections.reading = { title: 'Чтение', text };
-    }
-
-    if (body.propisi) {
-      const lines: string[] = body.propisi.text
-        .split('\n')
-        .filter((l: string) => l.trim().length > 0);
-      const entries: PropisiEntry[] = lines.map((l: string) => {
-        const trimmed = l.trim();
-        const isGray = trimmed.endsWith('...');
-        const text = isGray ? trimmed.slice(0, -3).trim() : trimmed;
-        return { text, gray: isGray };
-      });
-      sections.propisi = {
-        title: 'Прописи',
-        entries,
-        fontSize: body.propisi.fontSize ?? 32,
-      };
-    }
-
-    const pdfRequests = students.map((name) => ({
-      ...sections,
-      students: [name],
-      fontSize: settings.fontSize,
-      date: body.date ?? '',
-    }));
 
     const pdf = await generatePdf({
-      ...sections,
-      students,
+      studentSections,
       fontSize: settings.fontSize,
       date: body.date ?? '',
     });

@@ -4,12 +4,19 @@ import { type SimpleMath, toDisplayString } from './math-generator';
 
 const FONTS_DIR = join(process.cwd(), 'fonts');
 
+const MM = 72 / 25.4;
+const PROPISI_STAN = 4 * MM;
+const PROPISI_GAP = 8 * MM;
+const PROPISI_SLANT_DEG = 65;
+const PROPISI_SLANT_SPACING = 27 * MM;
+const PROPISI_XHEIGHT = 327;
+
 export interface PropisiEntry {
   text: string;
   gray: boolean;
 }
 
-export interface PdfRequest {
+export interface StudentSections {
   math?: {
     title: string;
     exercises: SimpleMath[];
@@ -21,9 +28,12 @@ export interface PdfRequest {
   propisi?: {
     title: string;
     entries: PropisiEntry[];
-    fontSize: number;
+    scale: number;
   };
-  students: string[];
+}
+
+export interface PdfRequest {
+  studentSections: Record<string, StudentSections>;
   fontSize: number;
   date: string;
 }
@@ -41,7 +51,7 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
   const chunks: Buffer[] = [];
   doc.on('data', (chunk: Buffer) => chunks.push(chunk));
 
-  const names = req.students.length > 0 ? req.students : [''];
+  const entries = Object.entries(req.studentSections);
   const margin = 40;
   const pageWidth = 595.28; // A4
   const pageHeight = 841.89;
@@ -55,9 +65,41 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
     }
   }
 
-  for (let si = 0; si < names.length; si++) {
+  function drawPropisiGrid(
+    startY: number, numRows: number,
+    stan: number, gap: number, slantSpacing: number,
+  ) {
+    const row = stan + gap;
+    const gridBottom = startY + (numRows - 1) * row + stan;
+    const slantTop = startY - gap;
+    const slantBottom = gridBottom + gap;
+
+    doc.save();
+    doc.lineWidth(0.5).strokeColor('#999999');
+    for (let i = 0; i < numRows; i++) {
+      const y = startY + i * row;
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y)
+         .moveTo(margin, y + stan).lineTo(pageWidth - margin, y + stan);
+    }
+    doc.stroke();
+
+    doc.save();
+    doc.rect(margin, slantTop, contentWidth, slantBottom - slantTop).clip();
+    const tanA = Math.tan((PROPISI_SLANT_DEG * Math.PI) / 180);
+    const h = slantBottom - slantTop;
+    const dx = h / tanA;
+    doc.lineWidth(0.3).strokeColor('#BBBBBB');
+    for (let x = margin - dx; x <= pageWidth - margin; x += slantSpacing) {
+      doc.moveTo(x, slantBottom).lineTo(x + dx, slantTop);
+    }
+    doc.stroke();
+    doc.restore();
+    doc.restore();
+  }
+
+  for (let si = 0; si < entries.length; si++) {
     if (si > 0) doc.addPage();
-    const name = names[si];
+    const [name, sections] = entries[si];
 
     if (name) {
       doc.font('Roboto-Bold').fontSize(18);
@@ -73,12 +115,12 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
     doc.x = margin;
     doc.y = margin + 40;
 
-    if (req.math) {
+    if (sections.math) {
       ensureSpace(50);
-      doc.font('Roboto-Bold').fontSize(24).text(req.math.title, margin);
+      doc.font('Roboto-Bold').fontSize(24).text(sections.math.title, margin);
       doc.moveDown(0.5);
 
-      const exercises = req.math.exercises;
+      const exercises = sections.math.exercises;
       const halfCount = Math.ceil(exercises.length / 2);
       const lineHeight = req.fontSize * 1.8;
 
@@ -103,64 +145,82 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
       doc.moveDown(1.5);
     }
 
-    if (req.reading) {
+    if (sections.reading) {
       ensureSpace(50);
-      doc.font('Roboto-Bold').fontSize(24).text(req.reading.title, margin);
+      doc.font('Roboto-Bold').fontSize(24).text(sections.reading.title, margin);
       doc.moveDown(0.5);
-      doc.font('Roboto').fontSize(req.fontSize).text(req.reading.text, margin, doc.y, {
+      doc.font('Roboto').fontSize(req.fontSize).text(sections.reading.text, margin, doc.y, {
         width: contentWidth,
       });
       doc.moveDown(1.5);
     }
 
-    if (req.propisi) {
+    if (sections.propisi) {
       ensureSpace(50);
-      doc.font('Roboto-Bold').fontSize(24).text(req.propisi.title, margin);
+      doc.font('Roboto-Bold').fontSize(24).text(sections.propisi.title, margin);
       doc.moveDown(0.5);
 
-      const fs = req.propisi.fontSize;
-      const lineHeight = fs * 1.5;
+      const scale = sections.propisi.scale / 100;
+      const stan = PROPISI_STAN * scale;
+      const gap = PROPISI_GAP * scale;
+      const row = stan + gap;
+      const slantSpacing = PROPISI_SLANT_SPACING * scale;
+      const fs = stan * 1000 / PROPISI_XHEIGHT;
 
-      for (const entry of req.propisi.entries) {
-        ensureSpace(lineHeight);
-        const y = doc.y;
+      const allEntries = sections.propisi.entries;
+      let idx = 0;
 
-        if (entry.gray) {
-          doc.font('Propisi').fontSize(fs);
-          const wordWidth = doc.widthOfString(entry.text);
-          const spaceWidth = doc.widthOfString(' ');
-          if (wordWidth <= 0) continue;
-
-          const totalRepeats = Math.max(
-            1,
-            Math.floor(contentWidth / (wordWidth + spaceWidth)),
-          );
-          let x = margin;
-
-          for (let r = 0; r < totalRepeats && x + wordWidth <= pageWidth - margin; r++) {
-            const t = totalRepeats > 1 ? r / (totalRepeats - 1) : 0;
-            const gray = Math.round(180 + 55 * t);
-            const hex = gray.toString(16).padStart(2, '0');
-            doc.fillColor(`#${hex}${hex}${hex}`);
-            doc.text(entry.text, x, y, { lineBreak: false });
-            x += wordWidth + spaceWidth;
-          }
-          doc.fillColor('#000000');
-        } else {
-          doc.font('Propisi').fontSize(fs).fillColor('#000000');
-          const textWidth = doc.widthOfString(entry.text);
-          doc.text(entry.text, margin, y, { lineBreak: false });
-
-          const lineY = y + fs * 0.85;
-          doc
-            .moveTo(margin + textWidth + 4, lineY)
-            .lineTo(pageWidth - margin, lineY)
-            .lineWidth(0.5)
-            .stroke();
+      while (idx < allEntries.length) {
+        if (doc.y + stan > bottomLimit) {
+          doc.addPage();
+          doc.y = margin;
         }
 
-        doc.x = margin;
-        doc.y = y + lineHeight;
+        const availableSpace = bottomLimit - doc.y;
+        const maxRows = Math.max(1, Math.floor((availableSpace + gap) / row));
+        const rowsOnPage = Math.min(allEntries.length - idx, maxRows);
+
+        drawPropisiGrid(doc.y, rowsOnPage, stan, gap, slantSpacing);
+
+        for (let r = 0; r < rowsOnPage; r++) {
+          const entry = allEntries[idx + r];
+          const y = doc.y;
+
+          if (entry.gray) {
+            doc.font('Propisi').fontSize(fs);
+            const wordWidth = doc.widthOfString(entry.text);
+            const spaceWidth = doc.widthOfString(' ');
+            if (wordWidth > 0) {
+              const totalRepeats = Math.max(
+                1,
+                Math.floor(contentWidth / (wordWidth + spaceWidth)),
+              );
+              let x = margin;
+
+              for (let rep = 0; rep < totalRepeats && x + wordWidth <= pageWidth - margin; rep++) {
+                const t = totalRepeats > 1 ? rep / (totalRepeats - 1) : 0;
+                const gray = Math.round(180 + 55 * t);
+                const hex = gray.toString(16).padStart(2, '0');
+                doc.fillColor(`#${hex}${hex}${hex}`);
+                doc.text(entry.text, x, y + stan, { lineBreak: false });
+                x += wordWidth + spaceWidth;
+              }
+              doc.fillColor('#000000');
+            }
+          } else {
+            doc.font('Propisi').fontSize(fs).fillColor('#000000');
+            doc.text(entry.text, margin, y + stan, { lineBreak: false });
+          }
+
+          doc.x = margin;
+          doc.y = y + row;
+        }
+
+        idx += rowsOnPage;
+        if (idx < allEntries.length) {
+          doc.addPage();
+          doc.y = margin;
+        }
       }
       doc.moveDown(1.5);
     }

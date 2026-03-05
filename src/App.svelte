@@ -23,7 +23,7 @@
   let sentenceCount = $state('5');
 
   let propisiText = $state('');
-  let propisiFontSize = $state('32');
+  let propisiScale = $state('100');
 
   let students = $state<string[]>([]);
   let fontSize = $state(16);
@@ -44,7 +44,7 @@
       fontSize = s.fontSize;
       apiKey = s.apiKey;
       propisiText = s.propisiText || '';
-      propisiFontSize = s.propisiFontSize || '32';
+      propisiScale = s.propisiScale || '100';
       hasTopics = t.topics.length > 0;
     } catch {}
   });
@@ -103,8 +103,8 @@
     if (propisiEnabled) {
       if (!propisiText.split('\n').some((l) => l.trim()))
         return 'Введите текст для прописей';
-      const fs = parseFloat(propisiFontSize);
-      if (isNaN(fs) || fs < 8 || fs > 100) return 'Размер шрифта: 8-100';
+      const sc = parseFloat(propisiScale);
+      if (isNaN(sc) || sc < 25 || sc > 500) return 'Масштаб: 25-500%';
     }
     return null;
   }
@@ -120,7 +120,7 @@
     isGenerating = true;
     error = '';
     try {
-      await api.saveSettings({ propisiText, propisiFontSize });
+      await api.saveSettings({ propisiText, propisiScale });
 
       const body: Record<string, any> = { date };
 
@@ -147,7 +147,7 @@
       if (propisiEnabled) {
         body.propisi = {
           text: propisiText,
-          fontSize: parseFloat(propisiFontSize),
+          scale: parseFloat(propisiScale),
         };
       }
 
@@ -254,8 +254,8 @@
           placeholder="По одному слову/букве на строку&#10;Добавьте ... для серого режима"
         ></textarea>
         <div class="range-row">
-          <span>Размер шрифта:</span>
-          <input type="number" bind:value={propisiFontSize} />
+          <span>Масштаб, %:</span>
+          <input type="number" bind:value={propisiScale} />
         </div>
       </div>
     {/if}

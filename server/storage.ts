@@ -12,7 +12,7 @@ export interface Settings {
   fontSize: number;
   apiKey: string;
   propisiText: string;
-  propisiFontSize: string;
+  propisiScale: string;
 }
 
 export interface TopicData {
@@ -41,7 +41,7 @@ export function loadSettings(): Settings {
     fontSize: 16,
     apiKey: '',
     propisiText: '',
-    propisiFontSize: '32',
+    propisiScale: '100',
   });
 }
 
