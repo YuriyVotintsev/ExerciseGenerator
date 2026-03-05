@@ -1,6 +1,13 @@
+async function jsonOrThrow(resp: Response) {
+  const text = await resp.text();
+  if (!text) throw new Error(`Empty response (HTTP ${resp.status})`);
+  const data = JSON.parse(text);
+  if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+  return data;
+}
+
 export async function getSettingsFull() {
-  const resp = await fetch('/api/settings/full');
-  return resp.json();
+  return jsonOrThrow(await fetch('/api/settings/full'));
 }
 
 export async function saveSettings(partial: Record<string, any>) {
@@ -12,18 +19,15 @@ export async function saveSettings(partial: Record<string, any>) {
 }
 
 export async function getTopics() {
-  const resp = await fetch('/api/topics');
-  return resp.json();
+  return jsonOrThrow(await fetch('/api/topics'));
 }
 
 export async function ensureTopics() {
-  const resp = await fetch('/api/topics/ensure', { method: 'POST' });
-  return resp.json();
+  return jsonOrThrow(await fetch('/api/topics/ensure', { method: 'POST' }));
 }
 
 export async function regenerateTopics() {
-  const resp = await fetch('/api/topics/regenerate', { method: 'POST' });
-  return resp.json();
+  return jsonOrThrow(await fetch('/api/topics/regenerate', { method: 'POST' }));
 }
 
 export async function generatePdf(body: Record<string, any>): Promise<Blob> {

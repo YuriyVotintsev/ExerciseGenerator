@@ -17,6 +17,11 @@ import {
 const app = new Hono();
 app.use('/api/*', cors());
 
+app.onError((err, c) => {
+  console.error('Server error:', err);
+  return c.json({ error: err.message || String(err) }, 500);
+});
+
 app.get('/api/settings', (c) => {
   const s = loadSettings();
   return c.json({ ...s, apiKey: s.apiKey ? '***' : '' });
@@ -175,5 +180,13 @@ console.log(`Server running on http://localhost:${port}`);
 
 export default {
   port,
-  fetch: app.fetch,
+  idleTimeout: 120,
+  fetch: async (req: Request) => {
+    try {
+      return await app.fetch(req);
+    } catch (e: any) {
+      console.error('[srv] Unhandled error:', e);
+      return Response.json({ error: e.message || String(e) }, { status: 500 });
+    }
+  },
 };
