@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dialogs/date_dialog.dart';
 import '../dialogs/settings_dialog.dart';
-import '../generators/addition_generator.dart';
+import '../generators/simple_math_generator.dart';
 import '../models/pdf_section.dart';
 import '../models/simple_math.dart';
 import '../services/claude_service.dart';
@@ -35,6 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _secondMax = TextEditingController(text: '9');
   final _countController = TextEditingController(text: '20');
   Set<SimpleMathType> _selectedTypes = Set.from(SimpleMathType.values);
+  Set<MathOperation> _selectedOperations = {MathOperation.addition};
+  bool _allowNegative = false;
 
   final _sentenceCountController = TextEditingController(text: '5');
 
@@ -119,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (fMin > fMax) return 'Мин. первого числа не может быть больше макс.';
       if (sMin > sMax) return 'Мин. второго числа не может быть больше макс.';
       if (_selectedTypes.isEmpty) return 'Выберите хотя бы один тип задания';
+      if (_selectedOperations.isEmpty) return 'Выберите хотя бы одну операцию';
       if (count == null || count < 1 || count > 100) {
         return 'Количество заданий должно быть от 1 до 100';
       }
@@ -189,17 +192,24 @@ class _HomeScreenState extends State<HomeScreen> {
         final sections = <PdfSection>[];
 
         if (_additionEnabled) {
-          final generator = AdditionGenerator();
+          final generator = SimpleMathGenerator();
           final exercises = generator.generate(
             firstMin: int.parse(_firstMin.text),
             firstMax: int.parse(_firstMax.text),
             secondMin: int.parse(_secondMin.text),
             secondMax: int.parse(_secondMax.text),
             types: _selectedTypes,
+            operations: _selectedOperations,
+            allowNegative: _allowNegative,
             count: int.parse(_countController.text),
           );
+          final sectionTitle = _selectedOperations.length == 2
+              ? 'Сложение и вычитание'
+              : _selectedOperations.contains(MathOperation.addition)
+                  ? 'Сложение'
+                  : 'Вычитание';
           sections.add(SimpleMathSection(
-            title: 'Сложение',
+            title: sectionTitle,
             exercises: exercises,
           ));
         }
@@ -366,7 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     children: [
                       CheckboxListTile(
-                        title: Text('Сложение', style: textTheme.titleMedium),
+                        title: Text('Арифметика', style: textTheme.titleMedium),
                         value: _additionEnabled,
                         onChanged: (v) =>
                             setState(() => _additionEnabled = v ?? false),
@@ -377,14 +387,54 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Text('Операции', style: textTheme.titleSmall),
+                              CheckboxListTile(
+                                title: const Text('Сложение (+)'),
+                                value: _selectedOperations.contains(MathOperation.addition),
+                                onChanged: (checked) {
+                                  final updated = Set<MathOperation>.from(_selectedOperations);
+                                  if (checked == true) {
+                                    updated.add(MathOperation.addition);
+                                  } else {
+                                    updated.remove(MathOperation.addition);
+                                  }
+                                  setState(() => _selectedOperations = updated);
+                                },
+                                controlAffinity: ListTileControlAffinity.leading,
+                                dense: true,
+                              ),
+                              CheckboxListTile(
+                                title: const Text('Вычитание (−)'),
+                                value: _selectedOperations.contains(MathOperation.subtraction),
+                                onChanged: (checked) {
+                                  final updated = Set<MathOperation>.from(_selectedOperations);
+                                  if (checked == true) {
+                                    updated.add(MathOperation.subtraction);
+                                  } else {
+                                    updated.remove(MathOperation.subtraction);
+                                  }
+                                  setState(() => _selectedOperations = updated);
+                                },
+                                controlAffinity: ListTileControlAffinity.leading,
+                                dense: true,
+                              ),
+                              if (_selectedOperations.contains(MathOperation.subtraction))
+                                CheckboxListTile(
+                                  title: const Text('Разрешить отрицательные числа'),
+                                  value: _allowNegative,
+                                  onChanged: (v) => setState(() => _allowNegative = v ?? false),
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                  dense: true,
+                                ),
+                              const Divider(),
                               NumberRangeInput(
-                                label: 'Первое слагаемое:',
+                                label: 'Первое число:',
                                 minController: _firstMin,
                                 maxController: _firstMax,
                               ),
                               const SizedBox(height: 8),
                               NumberRangeInput(
-                                label: 'Второе слагаемое:',
+                                label: 'Второе число:',
                                 minController: _secondMin,
                                 maxController: _secondMax,
                               ),

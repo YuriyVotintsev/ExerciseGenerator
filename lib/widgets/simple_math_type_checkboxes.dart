@@ -13,9 +13,9 @@ class SimpleMathTypeCheckboxes extends StatelessWidget {
   });
 
   static const _labels = {
-    SimpleMathType.hideFirst: 'Скрыть первое слагаемое (___ + b = c)',
-    SimpleMathType.hideSecond: 'Скрыть второе слагаемое (a + ___ = c)',
-    SimpleMathType.hideSum: 'Скрыть сумму (a + b = ___)',
+    SimpleMathType.hideFirst: 'Скрыть первое число (___ ± b = c)',
+    SimpleMathType.hideSecond: 'Скрыть второе число (a ± ___ = c)',
+    SimpleMathType.hideResult: 'Скрыть результат (a ± b = ___)',
   };
 
   @override
