@@ -15,6 +15,7 @@ export interface Settings {
   propisiScale: string;
   propisiSlantAngle: string;
   propisiShear: string;
+  mathScale: string;
 }
 
 export interface TopicData {
@@ -46,6 +47,7 @@ export function loadSettings(): Settings {
     propisiScale: '100',
     propisiSlantAngle: '65',
     propisiShear: '0',
+    mathScale: '100',
   });
 }
 

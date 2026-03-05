@@ -20,6 +20,28 @@ export function toDisplayString(ex: SimpleMath, index: number): string {
   return `${index})  ${a} ${op} ${b} = ${r}`;
 }
 
+export function toCellTokens(ex: SimpleMath, index: number): string[] {
+  const op = ex.operation === 'addition' ? '+' : '-';
+  const a = ex.type === 'hideFirst' ? [''] : [...String(ex.first)];
+  const b = ex.type === 'hideSecond' ? [''] : [...String(ex.second)];
+  const r = ex.type === 'hideResult' ? [''] : [...String(getResult(ex))];
+
+  const cells: string[] = [];
+  for (const ch of String(index)) cells.push(ch);
+  cells.push(')');
+  cells.push('');
+  cells.push(...a);
+  cells.push('');
+  cells.push(op);
+  cells.push('');
+  cells.push(...b);
+  cells.push('');
+  cells.push('=');
+  cells.push('');
+  cells.push(...r);
+  return cells;
+}
+
 export function generateMath(opts: {
   firstMin: number;
   firstMax: number;

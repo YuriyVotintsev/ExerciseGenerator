@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { join } from 'path';
-import { type SimpleMath, toDisplayString } from './math-generator';
+import { type SimpleMath, toCellTokens } from './math-generator';
 
 const FONTS_DIR = join(process.cwd(), 'fonts');
 
@@ -10,6 +10,8 @@ const PROPISI_GAP = 8 * MM;
 const PROPISI_SLANT_DEG = 65;
 const PROPISI_SLANT_SPACING = 27 * MM;
 const PROPISI_XHEIGHT = 327;
+const PROPISI_CAPHEIGHT = 638;
+const MATH_CELL = 5 * MM;
 
 export interface PropisiEntry {
   text: string;
@@ -20,6 +22,7 @@ export interface StudentSections {
   math?: {
     title: string;
     exercises: SimpleMath[];
+    scale: number;
   };
   reading?: {
     title: string;
@@ -122,27 +125,114 @@ export async function generatePdf(req: PdfRequest): Promise<Buffer> {
       doc.font('Roboto-Bold').fontSize(24).text(sections.math.title, margin);
       doc.moveDown(0.5);
 
+      const mathScale = (sections.math.scale ?? 100) / 100;
+      const cell = MATH_CELL * mathScale;
+      const mathFs = cell * 1000 / PROPISI_CAPHEIGHT;
+
       const exercises = sections.math.exercises;
       const halfCount = Math.ceil(exercises.length / 2);
-      const lineHeight = req.fontSize * 1.8;
+      const hasRightCol = exercises.length > halfCount;
 
-      doc.font('Roboto').fontSize(req.fontSize);
+      const leftTokens: string[][] = [];
+      const rightTokens: string[][] = [];
       for (let i = 0; i < halfCount; i++) {
-        ensureSpace(lineHeight);
-        const y = doc.y;
-        const left = toDisplayString(exercises[i], i + 1);
-        doc.text(left, margin, y, { width: contentWidth / 2, lineBreak: false });
+        leftTokens.push(toCellTokens(exercises[i], i + 1));
+      }
+      for (let i = halfCount; i < exercises.length; i++) {
+        rightTokens.push(toCellTokens(exercises[i], i + 1));
+      }
 
-        const rightIndex = i + halfCount;
-        if (rightIndex < exercises.length) {
-          const right = toDisplayString(exercises[rightIndex], rightIndex + 1);
-          doc.text(right, margin + contentWidth / 2, y, {
-            width: contentWidth / 2,
-            lineBreak: false,
-          });
+      const maxLeftCells = Math.max(...leftTokens.map(t => t.length));
+      const maxRightCells = rightTokens.length > 0 ? Math.max(...rightTokens.map(t => t.length)) : 0;
+      const gapCells = hasRightCol ? 3 : 0;
+      const pad = 1;
+      const contentCols = maxLeftCells + gapCells + maxRightCells;
+      const totalCols = 2 * pad + contentCols;
+
+      const gridWidth = totalCols * cell;
+      const startX = gridWidth <= contentWidth
+        ? margin + (contentWidth - gridWidth) / 2
+        : margin;
+
+      function drawMathGrid(
+        gx: number, gy: number, rows: number, cols: number, sz: number,
+      ) {
+        doc.save();
+        doc.lineWidth(0.5).strokeColor('#CCCCCC');
+        for (let r = 0; r <= rows; r++) {
+          const ly = gy + r * sz;
+          doc.moveTo(gx, ly).lineTo(gx + cols * sz, ly);
         }
+        for (let c = 0; c <= cols; c++) {
+          const lx = gx + c * sz;
+          doc.moveTo(lx, gy).lineTo(lx, gy + rows * sz);
+        }
+        doc.stroke();
+        doc.restore();
+      }
+
+      let rowIdx = 0;
+      while (rowIdx < halfCount) {
+        if (doc.y + cell > bottomLimit) {
+          doc.addPage();
+          doc.y = margin;
+        }
+
+        const availableSpace = bottomLimit - doc.y;
+        const availCellRows = Math.floor(availableSpace / cell);
+        const maxEx = Math.max(1, Math.floor((availCellRows - 2 * pad + 1) / 2));
+        const exOnPage = Math.min(halfCount - rowIdx, maxEx);
+        const gridRows = 2 * pad + 2 * exOnPage - 1;
+        const gridStartY = doc.y;
+
+        drawMathGrid(startX, gridStartY, gridRows, totalCols, cell);
+
+        function drawMathChar(ch: string, cellX: number, cellY: number) {
+          if (ch === '-') {
+            const midY = cellY + cell / 2;
+            const dashW = cell * 0.5;
+            const midX = cellX + cell / 2;
+            doc.save();
+            doc.lineWidth(cell * 0.08).strokeColor('#000000');
+            doc.moveTo(midX - dashW / 2, midY).lineTo(midX + dashW / 2, midY).stroke();
+            doc.restore();
+          } else {
+            const charW = doc.widthOfString(ch);
+            const cx = cellX + (cell - charW) / 2;
+            doc.text(ch, cx, cellY + cell, { lineBreak: false });
+          }
+        }
+
+        doc.font('Propisi').fontSize(mathFs).fillColor('#000000');
+        for (let r = 0; r < exOnPage; r++) {
+          const rowY = gridStartY + (pad + r * 2) * cell;
+
+          const left = leftTokens[rowIdx + r];
+          for (let c = 0; c < left.length; c++) {
+            if (left[c]) {
+              drawMathChar(left[c], startX + (pad + c) * cell, rowY);
+            }
+          }
+
+          if (rowIdx + r < rightTokens.length) {
+            const right = rightTokens[rowIdx + r];
+            const colOff = pad + maxLeftCells + gapCells;
+            for (let c = 0; c < right.length; c++) {
+              if (right[c]) {
+                drawMathChar(right[c], startX + (colOff + c) * cell, rowY);
+              }
+            }
+          }
+        }
+
         doc.x = margin;
-        doc.y = y + lineHeight;
+        doc.y = gridStartY + gridRows * cell;
+
+        rowIdx += exOnPage;
+        if (rowIdx < halfCount) {
+          doc.addPage();
+          doc.y = margin;
+        }
       }
       doc.moveDown(1.5);
     }

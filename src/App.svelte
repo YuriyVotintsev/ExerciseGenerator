@@ -19,6 +19,7 @@
   let opAddition = $state(true);
   let opSubtraction = $state(false);
   let allowNegative = $state(false);
+  let mathScale = $state('100');
 
   let sentenceCount = $state('5');
 
@@ -49,6 +50,7 @@
       propisiScale = s.propisiScale || '100';
       propisiSlantAngle = s.propisiSlantAngle || '65';
       propisiShear = s.propisiShear || '0';
+      mathScale = s.mathScale || '100';
       hasTopics = t.topics.length > 0;
     } catch {}
   });
@@ -97,6 +99,8 @@
         return 'Выберите хотя бы одну операцию';
       if (isNaN(count) || count < 1 || count > 100)
         return 'Количество заданий: 1-100';
+      const ms = parseFloat(mathScale);
+      if (isNaN(ms) || ms < 25 || ms > 500) return 'Масштаб: 25-500%';
     }
     if (readingEnabled) {
       if (!apiKey) return 'Укажите API ключ в настройках';
@@ -128,7 +132,7 @@
     isGenerating = true;
     error = '';
     try {
-      await api.saveSettings({ propisiText, propisiScale, propisiSlantAngle, propisiShear });
+      await api.saveSettings({ propisiText, propisiScale, propisiSlantAngle, propisiShear, mathScale });
 
       const body: Record<string, any> = { date };
 
@@ -145,6 +149,7 @@
           secondMin: parseInt(secondMin), secondMax: parseInt(secondMax),
           types, operations, allowNegative,
           count: parseInt(mathCount),
+          scale: parseFloat(mathScale),
         };
       }
 
@@ -223,6 +228,10 @@
         <div class="range-row">
           <span>Количество заданий:</span>
           <input type="number" bind:value={mathCount} />
+        </div>
+        <div class="range-row">
+          <span>Масштаб, %:</span>
+          <input type="number" bind:value={mathScale} />
         </div>
       </div>
     {/if}

@@ -42,6 +42,7 @@ app.put('/api/settings', async (c) => {
   if ('propisiScale' in body) updated.propisiScale = body.propisiScale;
   if ('propisiSlantAngle' in body) updated.propisiSlantAngle = body.propisiSlantAngle;
   if ('propisiShear' in body) updated.propisiShear = body.propisiShear;
+  if ('mathScale' in body) updated.mathScale = body.mathScale;
   saveSettings(updated);
   return c.json({ ok: true });
 });
@@ -112,7 +113,7 @@ app.post('/api/generate', async (c) => {
             : ops.includes('addition')
               ? 'Сложение'
               : 'Вычитание';
-        sections.math = { title, exercises };
+        sections.math = { title, exercises, scale: body.math.scale ?? 100 };
       }
 
       if (body.reading) {
