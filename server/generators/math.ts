@@ -1,7 +1,5 @@
-import { MM, type PdfContext, type GeneratorDefinition, type GeneratorSection } from '../generator-types';
-
-const PROPISI_CAPHEIGHT = 638;
-const MATH_CELL = 5 * MM;
+import { type PdfContext, type GeneratorDefinition, type GeneratorSection } from '../generator-types';
+import { MATH_CELL, drawCellGrid, drawCharInCell, cellFontSize } from '../grid';
 
 export type MathOperation = 'addition' | 'subtraction';
 export type SimpleMathType = 'hideFirst' | 'hideSecond' | 'hideResult';
@@ -104,7 +102,7 @@ export const math: GeneratorDefinition = {
         doc.moveDown(0.5);
 
         const cell = MATH_CELL * scale;
-        const mathFs = cell * 1000 / PROPISI_CAPHEIGHT;
+        const mathFs = cellFontSize(cell);
 
         const halfCount = Math.ceil(exercises.length / 2);
         const hasRightCol = exercises.length > halfCount;
@@ -130,23 +128,6 @@ export const math: GeneratorDefinition = {
           ? margin + (contentWidth - gridWidth) / 2
           : margin;
 
-        function drawMathGrid(
-          gx: number, gy: number, rows: number, cols: number, sz: number,
-        ) {
-          doc.save();
-          doc.lineWidth(0.5).strokeColor('#CCCCCC');
-          for (let r = 0; r <= rows; r++) {
-            const ly = gy + r * sz;
-            doc.moveTo(gx, ly).lineTo(gx + cols * sz, ly);
-          }
-          for (let c = 0; c <= cols; c++) {
-            const lx = gx + c * sz;
-            doc.moveTo(lx, gy).lineTo(lx, gy + rows * sz);
-          }
-          doc.stroke();
-          doc.restore();
-        }
-
         let rowIdx = 0;
         while (rowIdx < halfCount) {
           if (doc.y + cell > bottomLimit) {
@@ -161,23 +142,7 @@ export const math: GeneratorDefinition = {
           const gridRows = 2 * pad + 2 * exOnPage - 1;
           const gridStartY = doc.y;
 
-          drawMathGrid(startX, gridStartY, gridRows, totalCols, cell);
-
-          function drawMathChar(ch: string, cellX: number, cellY: number) {
-            if (ch === '-') {
-              const midY = cellY + cell / 2;
-              const dashW = cell * 0.5;
-              const midX = cellX + cell / 2;
-              doc.save();
-              doc.lineWidth(cell * 0.08).strokeColor('#000000');
-              doc.moveTo(midX - dashW / 2, midY).lineTo(midX + dashW / 2, midY).stroke();
-              doc.restore();
-            } else {
-              const charW = doc.widthOfString(ch);
-              const cx = cellX + (cell - charW) / 2;
-              doc.text(ch, cx, cellY + cell, { lineBreak: false });
-            }
-          }
+          drawCellGrid(doc, startX, gridStartY, gridRows, totalCols, cell);
 
           doc.font('Propisi').fontSize(mathFs).fillColor('#000000');
           for (let r = 0; r < exOnPage; r++) {
@@ -186,7 +151,7 @@ export const math: GeneratorDefinition = {
             const left = leftTokens[rowIdx + r];
             for (let c = 0; c < left.length; c++) {
               if (left[c]) {
-                drawMathChar(left[c], startX + (pad + c) * cell, rowY);
+                drawCharInCell(doc, left[c], startX + (pad + c) * cell, rowY, cell);
               }
             }
 
@@ -195,7 +160,7 @@ export const math: GeneratorDefinition = {
               const colOff = pad + maxLeftCells + gapCells;
               for (let c = 0; c < right.length; c++) {
                 if (right[c]) {
-                  drawMathChar(right[c], startX + (colOff + c) * cell, rowY);
+                  drawCharInCell(doc, right[c], startX + (colOff + c) * cell, rowY, cell);
                 }
               }
             }
