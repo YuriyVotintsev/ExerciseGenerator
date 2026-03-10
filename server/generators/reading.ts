@@ -1,3 +1,44 @@
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import type { Hono } from 'hono';
+import type { PdfContext, GeneratorDefinition, GeneratorSection } from '../generator-types';
+import { loadSettings } from '../storage';
+
+const TOPICS_FILE = join(process.cwd(), 'data', 'topics.json');
+
+export interface TopicData {
+  topics: string[];
+  generatedAt: string;
+}
+
+const REFRESH_DAYS = 7;
+
+function loadTopics(): TopicData {
+  if (!existsSync(TOPICS_FILE)) return { topics: [], generatedAt: '' };
+  try {
+    return JSON.parse(readFileSync(TOPICS_FILE, 'utf-8'));
+  } catch {
+    return { topics: [], generatedAt: '' };
+  }
+}
+
+function saveTopics(data: TopicData): void {
+  writeFileSync(TOPICS_FILE, JSON.stringify(data, null, 2), 'utf-8');
+}
+
+function topicsNeedRefresh(): boolean {
+  const data = loadTopics();
+  if (!data.generatedAt || data.topics.length === 0) return true;
+  const age = Date.now() - new Date(data.generatedAt).getTime();
+  return age >= REFRESH_DAYS * 24 * 60 * 60 * 1000;
+}
+
+function getRandomTopic(): string {
+  const data = loadTopics();
+  if (data.topics.length === 0) throw new Error('No topics available');
+  return data.topics[Math.floor(Math.random() * data.topics.length)];
+}
+
 export class ClaudeApiError extends Error {
   constructor(public statusCode: number, message: string) {
     super(message);
@@ -34,7 +75,7 @@ async function callClaude(apiKey: string, body: object): Promise<any> {
   return data;
 }
 
-export async function generateReadingText(opts: {
+async function generateReadingText(opts: {
   apiKey: string;
   sentenceCount: number;
   topic: string;
@@ -59,7 +100,7 @@ export async function generateReadingText(opts: {
   return (data.content as any[])[0].text as string;
 }
 
-export async function fetchTopics(apiKey: string): Promise<string[]> {
+async function fetchTopics(apiKey: string): Promise<string[]> {
   const data = await callClaude(apiKey, {
     model: 'claude-haiku-4-5-20251001',
     max_tokens: 8192,
@@ -91,3 +132,74 @@ export async function fetchTopics(apiKey: string): Promise<string[]> {
 
   return allTopics.length > 10 ? allTopics.slice(10) : allTopics;
 }
+
+export const reading: GeneratorDefinition = {
+  id: 'reading',
+
+  async generate(body: any, settings: Record<string, any>): Promise<GeneratorSection> {
+    if (!settings.apiKey) {
+      const err = new ClaudeApiError(400, 'No API key configured');
+      throw err;
+    }
+
+    const topic = getRandomTopic();
+    const text = await generateReadingText({
+      apiKey: settings.apiKey,
+      sentenceCount: body.reading.sentenceCount,
+      topic,
+    });
+
+    const fontSize = settings.fontSize;
+
+    return {
+      title: 'Чтение',
+      render(ctx: PdfContext) {
+        const { doc, margin, contentWidth } = ctx;
+
+        doc.moveDown(0.5);
+        doc.font('Roboto').fontSize(fontSize).text(text, margin, doc.y, {
+          width: contentWidth,
+        });
+        doc.moveDown(1.5);
+      },
+    };
+  },
+
+  routes(app: Hono) {
+    app.get('/api/topics', (c) => {
+      const data = loadTopics();
+      return c.json(data);
+    });
+
+    app.post('/api/topics/ensure', async (c) => {
+      const settings = loadSettings();
+      if (!settings.apiKey) return c.json({ error: 'No API key' }, 400);
+
+      const data = loadTopics();
+      if (data.topics.length > 0 && !topicsNeedRefresh()) {
+        return c.json({ hasTopics: true, count: data.topics.length });
+      }
+
+      try {
+        const topics = await fetchTopics(settings.apiKey);
+        saveTopics({ topics, generatedAt: new Date().toISOString() });
+        return c.json({ hasTopics: true, count: topics.length });
+      } catch (e: any) {
+        return c.json({ error: e.message }, 500);
+      }
+    });
+
+    app.post('/api/topics/regenerate', async (c) => {
+      const settings = loadSettings();
+      if (!settings.apiKey) return c.json({ error: 'No API key' }, 400);
+
+      try {
+        const topics = await fetchTopics(settings.apiKey);
+        saveTopics({ topics, generatedAt: new Date().toISOString() });
+        return c.json({ count: topics.length });
+      } catch (e: any) {
+        return c.json({ error: e.message }, 500);
+      }
+    });
+  },
+};
